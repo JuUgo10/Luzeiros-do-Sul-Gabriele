@@ -90,7 +90,7 @@ function admin(){
  let {config:c,total,fila,fim,livres}=painel
  screen(`<small>Organização · Jr Goulart</small><h2>Fila de avaliação</h2>
  <div class="row"><b>${fila.length} pendentes</b><span>${total} inscritos</span><span>${livres} livros</span></div>
- ${local?'':`<style>#novas[hidden]{display:none}</style><button id="novas" hidden onclick="render()" style="background:#914523"></button><details><summary>Notificações neste aparelho</summary><p id="situacao" role="status">Conferindo permissão…</p><button onclick="ativar()">Ativar e testar pelo servidor</button><button class="alt" onclick="ativar(true)">Testar só neste aparelho</button><p class="sub">Com o painel aberto, a fila é conferida a cada 20 segundos. Se estiver avaliando uma foto, você pode terminar antes de atualizar.</p></details>`}
+ ${local?'':`<style>#novas[hidden]{display:none}</style><button id="novas" hidden onclick="render()" style="background:#914523"></button><details><summary>Notificações neste aparelho</summary><p id="situacao" role="status">Conferindo permissão…</p><button onclick="ativar()">Ativar e testar pelo servidor</button><button class="alt" onclick="ativar(true)">Testar só neste aparelho</button><button class="plain" onclick="ativar(false,true)">Renovar cadastro deste aparelho e testar</button><p class="sub">Com o painel aberto, a fila é conferida a cada 20 segundos. Se estiver avaliando uma foto, você pode terminar antes de atualizar.</p></details>`}
  ${local?'':`<button class="alt" id="som" onclick="testarSom()">${som?.state==='running'?'Desligar som do painel':'Ativar e ouvir som do painel'}</button><p class="sub">O som usa o volume de mídia, com o painel aberto e visível. Ative novamente se recarregar a página.</p>`}
  <button class="alt" onclick="render()">Atualizar fila</button>
  ${!fila.length?'<article>Nenhuma foto aguardando avaliação.</article>':''}
@@ -181,10 +181,11 @@ async function conferir(){
  if(Notification.permission==='denied')return statusPush(bloqueado)
  if(Notification.permission!=='granted')return statusPush('Ative os avisos neste aparelho e permita as notificações.')
  const r=await navigator.serviceWorker.getRegistration('./')
+ if(r?.active)r.update().catch(()=>{})
  const sub=await r?.pushManager.getSubscription()
  statusPush(sub?'Este navegador tem uma inscrição. Use os testes abaixo para conferir a entrega.':'Este navegador ainda não tem inscrição. Toque em Ativar e testar pelo servidor.')
 }
-function ativar(apenasLocal=false){run(async()=>{
+function ativar(apenasLocal=false,renovar=false){run(async()=>{
  const inicio=Date.now()
  try{
  const limite=ms=>new Promise((_,reject)=>setTimeout(()=>reject(Error('Tempo esgotado ao testar os avisos.')),ms))
@@ -194,6 +195,7 @@ function ativar(apenasLocal=false){run(async()=>{
   if(!painel.vapid)throw Error('Chave de envio indisponível. Entre no painel novamente.')
  const keyBytes=Uint8Array.from(atob(painel.vapid.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0))
  let sub=await r.pushManager.getSubscription()
+ if(renovar&&sub){await sub.unsubscribe();sub=null}
  if(sub&&sub.options?.applicationServerKey){
  const atual=new Uint8Array(sub.options.applicationServerKey)
  if(atual.length!==keyBytes.length||atual.some((b,i)=>b!==keyBytes[i])){await sub.unsubscribe();sub=null}
