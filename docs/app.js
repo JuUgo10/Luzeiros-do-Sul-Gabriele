@@ -86,11 +86,12 @@ async function comprimir(input){
 }
 function enviar(){run(async()=>{if(!foto)throw Error('Selecione a foto primeiro.');v=await api('enviar',{imagem:foto,nota:$('nota').value,i:v.i,etapa:v.k});jogo()})}
 function trocar(){run(async()=>{v=await api('trocar',{i:v.i,etapa:v.k});jogo()})}
+function mostrarAlertas(){return new URL(location.href).searchParams.get('avisos')==='1'}
 function admin(){
  let {config:c,total,fila,fim,livres}=painel
  screen(`<small>Organização · Jr Goulart</small><h2>Fila de avaliação</h2>
  <div class="row"><b>${fila.length} pendentes</b><span>${total} inscritos</span><span>${livres} livros</span></div>
- ${local?'':`<style>#novas[hidden]{display:none}</style><button id="novas" hidden onclick="render()" style="background:#914523"></button><details><summary>Notificações neste aparelho</summary><p id="situacao" role="status">Conferindo permissão…</p><button onclick="ativar()">Ativar e testar pelo servidor</button><button class="alt" onclick="ativar(true)">Testar só neste aparelho</button><button class="plain" onclick="ativar(false,true)">Renovar cadastro deste aparelho e testar</button><p class="sub">Com o painel aberto, a fila é conferida a cada 20 segundos. Se estiver avaliando uma foto, você pode terminar antes de atualizar.</p></details>`}
+ ${local?'':`<style>#novas[hidden]{display:none}</style><button id="novas" hidden onclick="render()" style="background:#914523"></button><details id="alertas" ${mostrarAlertas()?'open':''} style="padding:0;overflow:hidden"><summary style="padding:16px;background:#123d49;color:white">🔔 Notificações neste aparelho</summary><div style="padding:0 15px 10px"><button onclick="ativar(false,true)">Renovar cadastro deste aparelho e testar</button><p id="situacao" role="status">Conferindo permissão…</p><button onclick="ativar()">Ativar e testar pelo servidor</button><button class="alt" onclick="ativar(true)">Testar só neste aparelho</button><p class="sub">Com o painel aberto, a fila é conferida a cada 20 segundos. Se estiver avaliando uma foto, você pode terminar antes de atualizar.</p></div></details>`}
  ${local?'':`<button class="alt" id="som" onclick="testarSom()">${som?.state==='running'?'Desligar som do painel':'Ativar e ouvir som do painel'}</button><p class="sub">O som usa o volume de mídia, com o painel aberto e visível. Ative novamente se recarregar a página.</p>`}
  <button class="alt" onclick="render()">Atualizar fila</button>
  ${!fila.length?'<article>Nenhuma foto aguardando avaliação.</article>':''}
@@ -236,7 +237,7 @@ async function render(){
  if(!local&&!API){v={pre:true};return location.hash==='#painel'?screen('<h2>Painel em preparação</h2>O acesso será liberado após a conexão com o servidor.'):home()}
  try{
  if(location.hash==='#painel'){
- if(!local&&!senha)return screen(`<h2>Acesso do organizador</h2><form onsubmit="event.preventDefault();senha=$('pass').value.trim();render()"><label>Senha<input id="pass" type="password" required></label><button>Entrar</button></form>`)
+ if(!local&&!senha)return screen(`<h2>Acesso do organizador</h2>${mostrarAlertas()?'<p>Entre para abrir as notificações e renovar o cadastro deste aparelho.</p>':''}<form onsubmit="event.preventDefault();senha=$('pass').value.trim();render()"><label>Senha<input id="pass" type="password" required></label><button>Entrar</button></form>`)
  painel=await api('painel');admin()
  }else{senha='';painel=null;v=await api('ver');jogo()}
  }catch(e){senha='';screen(`<h2>Não foi possível entrar</h2>${esc(e.message)}<button onclick="render()">Tentar novamente</button>`)}
