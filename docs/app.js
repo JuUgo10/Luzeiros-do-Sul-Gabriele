@@ -90,6 +90,7 @@ function admin(){
  let {config:c,total,fila,fim,livres}=painel
  screen(`<small>Organização · Jr Goulart</small><h2>Fila de avaliação</h2>
  <div class="row"><b>${fila.length} pendentes</b><span>${total} inscritos</span><span>${livres} livros</span></div>
+ ${local?'':`<style>#novas[hidden]{display:none}</style><button id="novas" hidden onclick="render()" style="background:#914523"></button><details><summary>Notificações neste aparelho</summary><p id="situacao" role="status">Conferindo permissão…</p><button onclick="ativar()">Ativar e testar pelo servidor</button><button class="alt" onclick="ativar(true)">Testar só neste aparelho</button><p class="sub">Com o painel aberto, a fila é conferida a cada 20 segundos. Se estiver avaliando uma foto, você pode terminar antes de atualizar.</p></details>`}
  <button class="alt" onclick="render()">Atualizar fila</button>
  ${!fila.length?'<article>Nenhuma foto aguardando avaliação.</article>':''}
  ${fila.map((x,i)=>`<article><small>Etapa ${x.k+1} · ${x.code}</small><h3>${esc(x.nome)} · ${esc(x.clube)}</h3>
@@ -104,8 +105,9 @@ function admin(){
  <details><summary>Finalistas e entregas (${fim.length})</summary>${fim.map((x,i)=>`<hr><b>${esc(x.nome)} · ${esc(x.clube)}</b><br>${x.code} · ${!x.livro?(x.cupom?'Cupom liberado · '+esc(x.cupom):'Aguardando cupom · '+esc(x.vale)):x.entregue?'Livro entregue':'Livro reservado'}${x.livro&&!x.entregue?`<button onclick="entrega(${i})">Registrar entrega</button>`:''}`).join('')}</details>
  <details ${!c.aberto?'open':''}><summary>Inscrições e premiação</summary><label>Link de compra (opcional)<input id="link" type="url" value="${esc(c.link)}"></label><label>Cupom coletivo (opcional)<input id="cupom" value="${esc(c.cupom)}"></label>
  <p class="sub">Deixe o cupom coletivo em branco para gerar um vale por pessoa. Mudanças valem para as próximas conclusões.</p><label><input type="checkbox" id="aberto" ${c.aberto?'checked':''}> Jornada aberta para inscrições e envios</label><button onclick="configurar()">Salvar ajustes</button></details>
- ${local?`<button onclick="resetar()" class="alt">Recomeçar demonstração</button>`:`<button class="alt" onclick="ativar()">Ativar notificações no Android</button><button class="plain" onclick="senha='';render()">Sair do painel</button>`}
+ ${local?`<button onclick="resetar()" class="alt">Recomeçar demonstração</button>`:`<button class="plain" onclick="senha='';render()">Sair do painel</button>`}
  <button onclick="nav('')">Voltar à jornada</button>`)
+ if(!local){conferir().catch(()=>statusPush('Use o botão abaixo para testar.'));timer=setInterval(conferirFila,20000)}
 }
 function mostrar(i){run(async()=>{let r=await api('foto',{foto:painel.fila[i].foto});if(!r.imagem)throw Error('Atualize a fila.');$('f'+i).src=r.imagem;$('a'+i).hidden=false})}
 function decidir(i,sim){run(async()=>{let x=painel.fila[i];painel=await api('decidir',{code:x.code,foto:x.foto,sim,presente:$('p'+i)?.checked,obs:$('o'+i).value});admin();aviso(sim?'Aprovação registrada.':'Nova foto solicitada.')})}
@@ -119,14 +121,66 @@ function liberar(i){
 function configurar(){run(async()=>{painel=await api('config',{link:$('link').value,cupom:$('cupom').value,aberto:$('aberto').checked});admin();aviso('Configuração salva.')})}
 function entrega(i){if(confirm('Confirmar que o exemplar foi entregue?'))run(async()=>{painel=await api('entrega',{code:painel.fim[i].code});admin()})}
 function resetar(){if(local&&confirm('Apagar os dados desta demonstração?')){localStorage.removeItem(key+'demo');nav('')}}
-function ativar(){run(async()=>{
- if(!painel.vapid||!('serviceWorker' in navigator))throw Error('Verifique a configuração Web Push.')
- if(await Notification.requestPermission()!=='granted')throw Error('Notificações desativadas no navegador.')
- await navigator.serviceWorker.register('./sw.js')
- const r=await navigator.serviceWorker.ready
- const sub=await r.pushManager.getSubscription()||await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:painel.vapid})
- await api('push',{sub});aviso('Inscrição salva. Confira se chegou a notificação de teste.')
+function statusPush(msg){if($('situacao'))$('situacao').textContent=msg}
+const permitido=()=>window.isSecureContext&&'serviceWorker' in navigator&&'Notification' in window&&'PushManager' in window
+const bloqueado='Permissão bloqueada. No Chrome, abra as informações do site, entre em Permissões e permita Notificações. Confira também as notificações do Chrome no Android.'
+let ultimoTeste=0
+async function conferir(){
+ if(!permitido())return statusPush('Abra este painel diretamente no Chrome, fora da navegação anônima.')
+ if(Notification.permission==='denied')return statusPush(bloqueado)
+ if(Notification.permission!=='granted')return statusPush('Ative os avisos neste aparelho e permita as notificações.')
+ const r=await navigator.serviceWorker.getRegistration('./')
+ const sub=await r?.pushManager.getSubscription()
+ statusPush(sub?'Este navegador tem uma inscrição. Use os testes abaixo para conferir a entrega.':'Este navegador ainda não tem inscrição. Toque em Ativar e testar pelo servidor.')
+}
+function ativar(apenasLocal=false){run(async()=>{
+ const inicio=Date.now()
+ try{
+ if(!permitido())throw Error('Abra o painel no Chrome em uma aba normal.')
+ if(await Notification.requestPermission()!=='granted')throw Error(bloqueado)
+ statusPush('Preparando o teste…')
+ const reg=await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'})
+ await reg.update().catch(()=>{})
+ const r=await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(()=>reject(Error('Atualize o painel e tente novamente.')),12000))])
+ if(apenasLocal){
+ await r.showNotification('Quando Gabriele Respondeu',{body:'Teste local deste aparelho.',tag:'teste-local',renotify:true})
+ return statusPush('Teste local solicitado. Se não apareceu na barra do Android, confira as notificações do Chrome e do site.')
+ }
+ if(!painel.vapid)throw Error('Chave de envio indisponível. Entre no painel novamente.')
+ const keyBytes=Uint8Array.from(atob(painel.vapid.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0))
+ let sub=await r.pushManager.getSubscription()
+ if(sub&&sub.options.applicationServerKey){
+ const atual=new Uint8Array(sub.options.applicationServerKey)
+ if(atual.length!==keyBytes.length||atual.some((b,i)=>b!==keyBytes[i])){await sub.unsubscribe();sub=null}
+ }
+ sub=sub||await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:keyBytes})
+ await api('push',{sub})
+ if(ultimoTeste<inicio)statusPush('Teste enviado. Aguarde o aviso do servidor. Se não chegar, faça o teste local e confira a conexão.')
+ }catch(e){statusPush('Teste não concluído. '+e.message)}
 })}
+let checando=false
+async function conferirFila(){
+ if(checando||busy||!senha||!$('novas')||document.hidden)return
+ const atual=painel
+ checando=true
+ try{
+ const dados=await api('painel')
+ if(!senha||painel!==atual||!$('novas')||busy)return
+ const novas=dados.fila.filter(x=>!atual.fila.some(y=>y.foto===x.foto)).length
+ if(!novas)return
+ if(!document.querySelector('main details[open],main article div:not([hidden]),main input[id^="codigo"]')){
+ painel=dados;admin();aviso('Há novas fotos na fila.');return
+ }
+ $('novas').hidden=false
+ $('novas').textContent='Novas fotos na fila ('+novas+'). Toque para atualizar.'
+ }catch{if($('novas')){$('novas').hidden=false;$('novas').textContent='Não foi possível conferir a fila. Toque para tentar novamente.'}}
+ finally{checando=false}
+}
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{
+ if(e.data?.tipo==='teste'){ultimoTeste=Date.now();statusPush('O Chrome recebeu o teste do servidor neste aparelho. Confira a barra de notificações.')}
+ if(e.data?.tipo==='fila')conferirFila()
+})
+document.addEventListener('visibilitychange',conferirFila)
 async function render(){
  clearInterval(timer)
  if(!local&&!API){v={pre:true};return location.hash==='#painel'?screen('<h2>Painel em preparação</h2>O acesso será liberado após a conexão com o servidor.'):home()}
