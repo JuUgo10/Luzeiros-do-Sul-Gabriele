@@ -45,7 +45,7 @@ function entrar(){run(async()=>{v=await api('entrar',{nome:$('nome').value,clube
 function copy(id){navigator.clipboard?.writeText($(id).textContent).then(()=>aviso('Copiado!')).catch(()=>aviso('Selecione o texto e copie.'));if(!navigator.clipboard)aviso('Selecione o texto e copie.')}
 function jogo(){
  foto=''
- if(!v.code)return v.aberto?home():screen('<h2>Inscrições fechadas</h2><p>A jornada acontece durante o Campori Ômega.</p>')
+ if(!v.code){v.pre=!v.aberto;return home()}
  const k=v.k,final=k===6
  const top=`<div class="row"><b>${esc(v.nome)} · ${esc(v.clube)}</b><span class="sub">${v.code}</span></div><div class="steps">${Array.from({length:7},(_,i)=>`<i class="${i<k?'done':i===k?'on':''}"></i>`).join('')}</div>`
  if(k===7)return screen(top+`<small>7 de 7 · Jornada completa</small><h2>Gabriele respondeu.<br><em>Você também.</em></h2><article>${v.livro?`<h3>Você ganhou o livro!</h3>${v.entregue?'Retirada registrada.':'Mostre o código ao Jr Goulart para retirar seu exemplar.'} Combine com o autor o envio gratuito da continuação na pré-venda, com seu responsável.`:`<h3>Seu cupom de desconto</h3><code id="cup">${esc(v.cupom)}</code><button onclick="copy('cup')">Copiar cupom</button>`}
@@ -107,14 +107,14 @@ function ativar(){run(async()=>{
  await navigator.serviceWorker.register('./sw.js')
  const r=await navigator.serviceWorker.ready
  const sub=await r.pushManager.getSubscription()||await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:painel.vapid})
- await api('push',{sub});aviso('Notificações ativadas.')
+ await api('push',{sub});aviso('Inscrição salva. Confira se chegou a notificação de teste.')
 })}
 async function render(){
  clearInterval(timer)
  if(!local&&!API){v={pre:true};return location.hash==='#painel'?screen('<h2>Painel em preparação</h2>O acesso será liberado após a conexão com o servidor.'):home()}
  try{
  if(location.hash==='#painel'){
- if(!local&&!senha)return screen(`<h2>Acesso do organizador</h2><form onsubmit="event.preventDefault();senha=$('pass').value;render()"><label>Senha<input id="pass" type="password" required></label><button>Entrar</button></form>`)
+ if(!local&&!senha)return screen(`<h2>Acesso do organizador</h2><form onsubmit="event.preventDefault();senha=$('pass').value.trim();render()"><label>Senha<input id="pass" type="password" required></label><button>Entrar</button></form>`)
  painel=await api('painel');admin()
  }else{senha='';painel=null;v=await api('ver');jogo()}
  }catch(e){senha='';screen(`<h2>Não foi possível entrar</h2>${esc(e.message)}<button onclick="render()">Tentar novamente</button>`)}
