@@ -91,6 +91,7 @@ function admin(){
  screen(`<small>Organização · Jr Goulart</small><h2>Fila de avaliação</h2>
  <div class="row"><b>${fila.length} pendentes</b><span>${total} inscritos</span><span>${livres} livros</span></div>
  ${local?'':`<style>#novas[hidden]{display:none}</style><button id="novas" hidden onclick="render()" style="background:#914523"></button><details><summary>Notificações neste aparelho</summary><p id="situacao" role="status">Conferindo permissão…</p><button onclick="ativar()">Ativar e testar pelo servidor</button><button class="alt" onclick="ativar(true)">Testar só neste aparelho</button><p class="sub">Com o painel aberto, a fila é conferida a cada 20 segundos. Se estiver avaliando uma foto, você pode terminar antes de atualizar.</p></details>`}
+ ${local?'':`<button class="alt" id="som" onclick="testarSom()">${som?.state==='running'?'Desligar som do painel':'Ativar e ouvir som do painel'}</button><p class="sub">O som usa o volume de mídia, com o painel aberto e visível. Ative novamente se recarregar a página.</p>`}
  <button class="alt" onclick="render()">Atualizar fila</button>
  ${!fila.length?'<article>Nenhuma foto aguardando avaliação.</article>':''}
  ${fila.map((x,i)=>`<article><small>Etapa ${x.k+1} · ${x.code}</small><h3>${esc(x.nome)} · ${esc(x.clube)}</h3>
@@ -107,7 +108,7 @@ function admin(){
  <p class="sub">Deixe o cupom coletivo em branco para gerar um vale por pessoa. Mudanças valem para as próximas conclusões.</p><label><input type="checkbox" id="aberto" ${c.aberto?'checked':''}> Jornada aberta para inscrições e envios</label><button onclick="configurar()">Salvar ajustes</button></details>
  ${local?`<button onclick="resetar()" class="alt">Recomeçar demonstração</button>`:`<button class="plain" onclick="senha='';render()">Sair do painel</button>`}
  <button onclick="nav('')">Voltar à jornada</button>`)
- if(!local){conferir().catch(()=>statusPush('Use o botão abaixo para testar.'));timer=setInterval(conferirFila,20000)}
+ if(!local){ultimaFila=fila.map(x=>x.foto).join(',');conferir().catch(()=>statusPush('Use o botão abaixo para testar.'));timer=setInterval(conferirFila,20000)}
 }
 function mostrar(i){run(async()=>{let r=await api('foto',{foto:painel.fila[i].foto});if(!r.imagem)throw Error('Atualize a fila.');$('f'+i).src=r.imagem;$('a'+i).hidden=false})}
 function decidir(i,sim){run(async()=>{let x=painel.fila[i];painel=await api('decidir',{code:x.code,foto:x.foto,sim,presente:$('p'+i)?.checked,obs:$('o'+i).value});admin();aviso(sim?'Aprovação registrada.':'Nova foto solicitada.')})}
@@ -124,6 +125,56 @@ function resetar(){if(local&&confirm('Apagar os dados desta demonstração?')){l
 function statusPush(msg){if($('situacao'))$('situacao').textContent=msg}
 const permitido=()=>window.isSecureContext&&'serviceWorker' in navigator&&'Notification' in window&&'PushManager' in window
 const bloqueado='Permissão bloqueada. No Chrome, abra as informações do site, entre em Permissões e permita Notificações. Confira também as notificações do Chrome no Android.'
+let som=null,ultimaFila=''
+function tocar(){
+ if(!som||som.state!=='running')return
+ const t=som.currentTime
+ for(const [i,hz] of [660,880].entries()){
+ const os=som.createOscillator(),volume=som.createGain(),a=t+i*.23
+ os.frequency.value=hz;os.connect(volume);volume.connect(som.destination)
+ volume.gain.setValueAtTime(.001,a);volume.gain.exponentialRampToValueAtTime(.15,a+.02);volume.gain.exponentialRampToValueAtTime(.001,a+.2)
+ os.start(a);os.stop(a+.21)
+ }
+}
+async function testarSom(){
+ try{
+ if(som?.state==='running'){await som.suspend()}
+ else{som=som||new AudioContext();await som.resume();tocar()}
+ if($('som'))$('som').textContent=som.state==='running'?'Desligar som do painel':'Ativar e ouvir som do painel'
+ }catch{aviso('O navegador não conseguiu tocar o som.')}
+}
+function testeLivre(){
+ senha='';painel=null
+ screen(`<small>Luzeiros do Sul · Diagnóstico</small><h2>Teste no celular</h2>
+ <article><p>Toque no botão e deixe esta página aberta. Depois, deslize do topo da tela para baixo e procure “Teste do Campori”.</p>
+ <button onclick="ativar(true)">Testar notificação local</button>
+ <p class="warn" id="situacao" role="status">O resultado aparecerá aqui.</p>
+ <p class="sub">Este teste funciona sem entrar no painel e não envia fotos ou respostas.</p>
+ <button class="alt" onclick="nav('painel')">Ir para o painel</button></article>`)
+}
+async function prepararAvisos(){
+ if(!window.isSecureContext||!('Notification' in window)||!navigator.serviceWorker)throw Error('Abra este link diretamente no Chrome em uma aba normal.')
+ if(Notification.permission!=='granted'&&await Notification.requestPermission()!=='granted')throw Error(bloqueado)
+ statusPush('Permissão concedida. Conferindo o serviço do site…')
+ const base=new URL('./',location.href)
+ let reg=await navigator.serviceWorker.getRegistration(base.href)
+ if(!reg?.active||reg.scope!==base.href){
+ reg=await navigator.serviceWorker.register(new URL('sw.js',base).href,{scope:base.href,updateViaCache:'none'})
+ reg=await navigator.serviceWorker.ready
+ }
+ if(reg.scope!==base.href||!reg.active)throw Error('Serviço do site indisponível. Atualize esta página.')
+ return reg
+}
+async function testarLocal(r){
+ const title='Teste do Campori · '+new Date().toLocaleTimeString('pt-BR')
+ statusPush('Permissão concedida. Pedindo o aviso ao Chrome…')
+ await r.showNotification(title,{body:'Teste local de Quando Gabriele Respondeu'})
+ if(!r.getNotifications)return statusPush('O navegador aceitou o pedido, mas não permite consultar os avisos ativos.')
+ await new Promise(resolve=>setTimeout(resolve,800))
+ const itens=await r.getNotifications()
+ statusPush(itens.some(n=>n.title===title)?'O Chrome listou o aviso como ativo. Se ele não apareceu na barra, confira o histórico de notificações do Android, se estiver habilitado.':'O Chrome aceitou o pedido, mas o aviso não ficou na lista de ativos. Se você o dispensou, teste de novo sem tocar no aviso.')
+}
+
 let ultimoTeste=0
 async function conferir(){
  if(!permitido())return statusPush('Abra este painel diretamente no Chrome, fora da navegação anônima.')
@@ -136,27 +187,21 @@ async function conferir(){
 function ativar(apenasLocal=false){run(async()=>{
  const inicio=Date.now()
  try{
- if(!permitido())throw Error('Abra o painel no Chrome em uma aba normal.')
- if(await Notification.requestPermission()!=='granted')throw Error(bloqueado)
- statusPush('Preparando o teste…')
- const reg=await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'})
- await reg.update().catch(()=>{})
- const r=await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(()=>reject(Error('Atualize o painel e tente novamente.')),12000))])
- if(apenasLocal){
- await r.showNotification('Quando Gabriele Respondeu',{body:'Teste local deste aparelho.',tag:'teste-local',renotify:true})
- return statusPush('Teste local solicitado. Se não apareceu na barra do Android, confira as notificações do Chrome e do site.')
- }
- if(!painel.vapid)throw Error('Chave de envio indisponível. Entre no painel novamente.')
+ const limite=ms=>new Promise((_,reject)=>setTimeout(()=>reject(Error('Tempo esgotado ao testar os avisos.')),ms))
+ const r=await Promise.race([prepararAvisos(),limite(15000)])
+ if(apenasLocal)return await Promise.race([testarLocal(r),limite(8000)])
+ if(!r.pushManager)throw Error('Este navegador não oferece inscrições para avisos do servidor.')
+  if(!painel.vapid)throw Error('Chave de envio indisponível. Entre no painel novamente.')
  const keyBytes=Uint8Array.from(atob(painel.vapid.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0))
  let sub=await r.pushManager.getSubscription()
- if(sub&&sub.options.applicationServerKey){
+ if(sub&&sub.options?.applicationServerKey){
  const atual=new Uint8Array(sub.options.applicationServerKey)
  if(atual.length!==keyBytes.length||atual.some((b,i)=>b!==keyBytes[i])){await sub.unsubscribe();sub=null}
  }
  sub=sub||await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:keyBytes})
  await api('push',{sub})
  if(ultimoTeste<inicio)statusPush('Teste enviado. Aguarde o aviso do servidor. Se não chegar, faça o teste local e confira a conexão.')
- }catch(e){statusPush('Teste não concluído. '+e.message)}
+ }catch(e){statusPush('Teste não concluído. '+e.name+' · '+e.message)}
 })}
 let checando=false
 async function conferirFila(){
@@ -168,6 +213,8 @@ async function conferirFila(){
  if(!senha||painel!==atual||!$('novas')||busy)return
  const novas=dados.fila.filter(x=>!atual.fila.some(y=>y.foto===x.foto)).length
  if(!novas)return
+ const atualizada=dados.fila.map(x=>x.foto).join(',')
+ if(ultimaFila!==atualizada){ultimaFila=atualizada;tocar()}
  if(!document.querySelector('main details[open],main article div:not([hidden]),main input[id^="codigo"]')){
  painel=dados;admin();aviso('Há novas fotos na fila.');return
  }
@@ -183,6 +230,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('messag
 document.addEventListener('visibilitychange',conferirFila)
 async function render(){
  clearInterval(timer)
+ if(location.hash==='#teste')return testeLivre()
  if(!local&&!API){v={pre:true};return location.hash==='#painel'?screen('<h2>Painel em preparação</h2>O acesso será liberado após a conexão com o servidor.'):home()}
  try{
  if(location.hash==='#painel'){
