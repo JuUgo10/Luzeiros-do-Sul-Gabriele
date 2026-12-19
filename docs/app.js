@@ -11,7 +11,7 @@ async function api(a,d={}){
  if(!s.config.link)s.config={aberto:true,cupom:'EXEMPLO',link:'https://example.org'}
  if(a==='foto')return {imagem:s.img}
  if(a==='enviar'){d.foto=uid();s.img=d.imagem}
- let res=agir(s,a,d,token,['painel','decidir','entrega','config'].includes(a))
+ let res=agir(s,a,d,token,['painel','decidir','entrega','cupom','config'].includes(a))
  if(a==='decidir')delete s.img
  localStorage.setItem(key+'demo',JSON.stringify(s));return res
  }
@@ -32,7 +32,7 @@ function home(){
  <p><b>7 missões</b> &nbsp; · &nbsp; 1 coringa &nbsp; · &nbsp; Jr Goulart</p>
  <button onclick="cadastro()">${v.pre?"Experimentar uma missão":"Começar minha jornada"} &nbsp; →</button>
  <div class="sub">${v.pre?"Prévia · inscrições ainda fechadas":esc(estoque(v.livres))}</div>
- <details><summary>Como participar e ganhar</summary><p>Leia o trecho, cumpra a missão e envie sua foto. A aprovação libera a etapa seguinte. Você pode trocar uma das seis primeiras por outra do mesmo nível.</p><p>Os primeiros dez participantes com validação final presencial recebem o livro e o envio gratuito da continuação na pré-venda. Os demais finalistas recebem um cupom e o link de compra.</p>Uma participação por pessoa. Use o mesmo navegador e mantenha os dados do site.</details></div></div>`
+ <details><summary>Como participar e ganhar</summary><p>Leia o trecho, cumpra a missão e envie sua foto. A aprovação libera a etapa seguinte. Você pode trocar uma das seis primeiras por outra do mesmo nível.</p><p>Os primeiros dez participantes com validação final presencial recebem o livro e o envio gratuito da continuação na pré-venda. Os demais recebem um vale individual para trocar com Jr Goulart por um cupom de desconto, ou o próprio cupom se já estiver disponível.</p>Uma participação por pessoa. Use o mesmo navegador e mantenha os dados do site.</details></div></div>`
 }
 function cadastro(){
 if(v.pre)return screen(`<small>Prévia · sem inscrição</small><h2>Uma lembrança</h2><blockquote>Se você pudesse levar só uma lembrança do Campori para casa, qual escolheria?</blockquote><p>Pergunta inspirada no capítulo 5</p><article><small>Sua missão de exemplo</small><p>Escolha um lugar que queira lembrar. O que você gostaria de guardar desse momento?</p><p class="sub">Durante o Campori, você poderá enviar uma foto e sua resposta para o organizador. Esta prévia não registra participações nem reserva prêmios.</p></article><button onclick="home()">Voltar ao início</button>`)
@@ -48,8 +48,16 @@ function jogo(){
  if(!v.code){v.pre=!v.aberto;return home()}
  const k=v.k,final=k===6
  const top=`<div class="row"><b>${esc(v.nome)} · ${esc(v.clube)}</b><span class="sub">${v.code}</span></div><div class="steps">${Array.from({length:7},(_,i)=>`<i class="${i<k?'done':i===k?'on':''}"></i>`).join('')}</div>`
- if(k===7)return screen(top+`<small>7 de 7 · Jornada completa</small><h2>Gabriele respondeu.<br><em>Você também.</em></h2><article>${v.livro?`<h3>Você ganhou o livro!</h3>${v.entregue?'Retirada registrada.':'Mostre o código ao Jr Goulart para retirar seu exemplar.'} Combine com o autor o envio gratuito da continuação na pré-venda, com seu responsável.`:`<h3>Seu cupom de desconto</h3><code id="cup">${esc(v.cupom)}</code><button onclick="copy('cup')">Copiar cupom</button>`}
- ${v.link&&!v.link.startsWith('https://example.org')?`<a class="btn alt" rel="noreferrer" target="_blank" href="${esc(v.link)}">Comprar o livro ↗</a>`:'<p>Link de compra em demonstração.</p>'}</article><p>Obrigado por fazer parte da minha história.<br><em>Jr Goulart</em></p>`)
+ if(k===7){
+ screen(top+`<small>7 de 7 · Jornada completa</small><h2>Gabriele respondeu.<br><em>Você também.</em></h2><article>${v.livro?`<h3>Você ganhou o livro!</h3>${v.entregue?'Retirada registrada.':'Mostre o código ao Jr Goulart para retirar seu exemplar.'} Combine com o autor o envio gratuito da continuação na pré-venda, com seu responsável.`:v.cupom?`<h3>Seu cupom de desconto</h3><code id="cup">${esc(v.cupom)}</code><button onclick="copy('cup')">Copiar cupom</button>`:`<h3>Seu vale de desconto</h3><code id="vale">${esc(v.vale)}</code><button onclick="copy('vale')">Copiar vale</button><p>Mostre este vale ao Jr Goulart. Ele vai gerar seu cupom na loja. O vale identifica seu prêmio e ainda não dá desconto no caixa.</p><p class="sub">Aguarde aqui ou volte com este mesmo navegador. O cupom aparecerá nesta tela.</p><button class="alt" onclick="render()">Conferir se meu cupom chegou</button>`}
+ ${(v.livro||v.cupom)&&v.link&&!v.link.startsWith('https://example.org')?`<a class="btn alt" rel="noreferrer" target="_blank" href="${esc(v.link)}">Comprar o livro ↗</a>`:''}</article><p>Obrigado por fazer parte da minha história.<br><em>Jr Goulart</em></p>`)
+
+ if(!v.livro&&!v.cupom){
+ const id=v.code
+ timer=setInterval(async()=>{try{const r=await api('ver');if(r.code===id&&r.cupom&&location.hash!=='#painel'&&v.code===id){v=r;jogo()}}catch{}},12000)
+ }
+ return
+ }
  const [cap,t,q,m]=v.t
  screen(top+`<small>Missão 0${k+1} / 07</small><h2>${esc(t)}</h2><blockquote>${esc(q)}</blockquote><div class="sub">Quando Gabriele Respondeu · Capítulo ${cap}</div>
  <article>${v.pendente?`<h3>Foto em avaliação</h3>A etapa fica salva. Assim que o organizador aprovar, a próxima tela aparece aqui.<button onclick="render()">Consultar agora</button>${local?'<button class="alt" onclick="nav(\'painel\')">Testar aprovação no painel</button>':''}`:!v.aberto?'A jornada está pausada.':`${v.obs?'<p class="warn">'+esc(v.obs)+'</p>':''}<small>Sua tarefa</small><p>${esc(m)}</p>
@@ -90,14 +98,24 @@ function admin(){
  ${x.k===6?`<label><input type="checkbox" id="p${i}"> Conferi o código pessoalmente e a participação é única.</label>`:''}
  <button onclick="decidir(${i},true)">${x.k===6?'Confirmar conclusão e prêmio':'Aprovar e liberar próxima missão'}</button>
  <input placeholder="Orientação para o participante" id="o${i}" maxlength="200"><button class="alt" onclick="decidir(${i},false)">Recusar e pedir nova foto</button></div></article>`).join('')}
- <details><summary>Finalistas e entregas (${fim.length})</summary>${fim.map((x,i)=>`<hr><b>${esc(x.nome)} · ${esc(x.clube)}</b><br>${x.code} · ${!x.livro?'Cupom':x.entregue?'Livro entregue':'Livro reservado'}${x.livro&&!x.entregue?`<button onclick="entrega(${i})">Registrar entrega</button>`:''}`).join('')}</details>
- <details ${!c.aberto?'open':''}><summary>Inscrições e premiação</summary><label>Link de compra<input id="link" type="url" value="${esc(c.link)}"></label><label>Cupom coletivo<input id="cupom" value="${esc(c.cupom)}"></label>
- <label><input type="checkbox" id="aberto" ${c.aberto?'checked':''}> Jornada aberta para inscrições e envios</label><button onclick="configurar()">Salvar ajustes</button></details>
+ ${fim.some(x=>!x.livro&&!x.cupom)?'<h3>Cupons pendentes</h3><p>Crie o desconto na loja usando a sugestão abaixo ou cole o código emitido pela loja. Só libere um cupom ativo.</p>':''}
+ ${fim.map((x,i)=>x.livro||x.cupom?'':`<article><b>${esc(x.nome)} · ${esc(x.clube)}</b><p>${esc(x.code)}</p><small>Vale individual</small><code id="vale${i}">${esc(x.vale)}</code><button class="alt" onclick="copy('vale${i}')">Copiar sugestão para a loja</button>
+ <label>Cupom já ativado na loja<input id="codigo${i}" maxlength="90" autocomplete="off" placeholder="Cole o código válido"></label><button onclick="liberar(${i})">Liberar cupom</button></article>`).join('')}
+ <details><summary>Finalistas e entregas (${fim.length})</summary>${fim.map((x,i)=>`<hr><b>${esc(x.nome)} · ${esc(x.clube)}</b><br>${x.code} · ${!x.livro?(x.cupom?'Cupom liberado · '+esc(x.cupom):'Aguardando cupom · '+esc(x.vale)):x.entregue?'Livro entregue':'Livro reservado'}${x.livro&&!x.entregue?`<button onclick="entrega(${i})">Registrar entrega</button>`:''}`).join('')}</details>
+ <details ${!c.aberto?'open':''}><summary>Inscrições e premiação</summary><label>Link de compra (opcional)<input id="link" type="url" value="${esc(c.link)}"></label><label>Cupom coletivo (opcional)<input id="cupom" value="${esc(c.cupom)}"></label>
+ <p class="sub">Deixe o cupom coletivo em branco para gerar um vale por pessoa. Mudanças valem para as próximas conclusões.</p><label><input type="checkbox" id="aberto" ${c.aberto?'checked':''}> Jornada aberta para inscrições e envios</label><button onclick="configurar()">Salvar ajustes</button></details>
  ${local?`<button onclick="resetar()" class="alt">Recomeçar demonstração</button>`:`<button class="alt" onclick="ativar()">Ativar notificações no Android</button><button class="plain" onclick="senha='';render()">Sair do painel</button>`}
  <button onclick="nav('')">Voltar à jornada</button>`)
 }
 function mostrar(i){run(async()=>{let r=await api('foto',{foto:painel.fila[i].foto});if(!r.imagem)throw Error('Atualize a fila.');$('f'+i).src=r.imagem;$('a'+i).hidden=false})}
 function decidir(i,sim){run(async()=>{let x=painel.fila[i];painel=await api('decidir',{code:x.code,foto:x.foto,sim,presente:$('p'+i)?.checked,obs:$('o'+i).value});admin();aviso(sim?'Aprovação registrada.':'Nova foto solicitada.')})}
+function liberar(i){
+ const x=painel.fim[i],cupom=$('codigo'+i).value.trim()
+ if(!cupom)return aviso('Cole o código ativado na loja.')
+ if(confirm('Liberar '+cupom+' para '+x.nome+' ('+x.vale+')?'))run(async()=>{
+ painel=await api('cupom',{code:x.code,vale:x.vale,cupom});admin();aviso('Cupom disponível para o participante.')
+ })
+}
 function configurar(){run(async()=>{painel=await api('config',{link:$('link').value,cupom:$('cupom').value,aberto:$('aberto').checked});admin();aviso('Configuração salva.')})}
 function entrega(i){if(confirm('Confirmar que o exemplar foi entregue?'))run(async()=>{painel=await api('entrega',{code:painel.fim[i].code});admin()})}
 function resetar(){if(local&&confirm('Apagar os dados desta demonstração?')){localStorage.removeItem(key+'demo');nav('')}}
