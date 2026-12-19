@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 620" preserveAspectRatio="none">
+<defs>
+<linearGradient id="ceu" x2="0" y2="1"><stop stop-color="#093448"/><stop offset=".42" stop-color="#338997"/><stop offset=".7" stop-color="#efb378"/><stop offset="1" stop-color="#ef7951"/></linearGradient>
+<linearGradient id="mar" x2="0" y2="1"><stop stop-color="#448994"/><stop offset="1" stop-color="#082938"/></linearGradient>
+<pattern id="onda" width="86" height="25" patternUnits="userSpaceOnUse"><path d="M4 10h28m13 7h26" stroke="#ffefc7" stroke-opacity=".28" stroke-width="2" stroke-linecap="round"/></pattern>
+<path id="pinheiro" d="M0 0l-15 34h6l-13 24h9l-16 27H29L13 58h9L9 34h6Z"/>
+</defs>
+<rect width="900" height="390" fill="url(#ceu)"/>
+<g fill="#ffedbd"><circle cx="630" cy="317" r="67"/><circle cx="651" cy="76" r="2"/><circle cx="599" cy="112" r="2"/><circle cx="738" cy="105" r="2.2"/><path d="M701 44l2 9 9 2-9 2-2 9-2-9-9-2 9-2Z"/></g>
+<path fill="#fff4cc" opacity=".32" d="M799 235L450 157v29z"/>
+<path d="M450 319q35-28 120 13t151 2q103-67 179-14v90H450" fill="#587776"/>
+<path d="M450 375q60-44 147-10t147-13q80-41 156 2v48H450" fill="#254e55"/>
+<path d="M450 383h450v237H450" fill="url(#mar)"/><path d="M450 383h450v237H450" fill="url(#onda)"/>
+<path stroke="#ffda89" stroke-width="4" stroke-linecap="round" d="M584 389h89m-75 9h68m-56 11h41m-65 12h91m-75 14h35m-16 14h43m-68 16h56m-19 18h16"/>
+<path fill="#133745" d="M674 393l56-25 24-31 54-17 92 20v69z"/>
+<path fill="#fff0cc" d="M777 333l11-81h22l10 81z"/><path fill="#c45336" d="M784 278h30l3 23h-36z"/>
+<path fill="#112f3e" d="M780 253v-6h5v-19h-6l20-17 20 17h-6v19h6v6zm15 63h9v17h-9z"/><path fill="#ffdc7a" d="M790 231h18v13h-18z"/>
+<g fill="#0d3037"><use href="#pinheiro" x="855" y="264"/><use href="#pinheiro" x="888" y="244"/><use href="#pinheiro" x="748" y="282"/></g>
+<path fill="#082934" d="M450 424l65 41 22 38 97 36 29 38 237-99v142H450z"/>
+<g fill="#092d33"><use href="#pinheiro" transform="translate(485 259) scale(2.8)"/><use href="#pinheiro" transform="translate(546 366) scale(1.9)"/><use href="#pinheiro" transform="translate(854 388) scale(1.65)"/></g>
+<path d="M544 228q9-3 15 5 2-9 14-12m17-28q8 0 10 7 4-8 12-8m52 25q8-1 12 6 5-9 12-9" fill="none" stroke="#17394a" stroke-width="3"/>
+</svg>
