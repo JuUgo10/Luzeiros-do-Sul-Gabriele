@@ -16,7 +16,10 @@ async function api(a,d={}){
  localStorage.setItem(key+'demo',JSON.stringify(s));return res
  }
  const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({a,d,token,senha}),signal:AbortSignal.timeout(30000)})
- const data=await r.json();if(!r.ok)throw Error(data.erro||'Falha ao consultar o servidor.');return data
+ if([503,504].includes(r.status))throw Error('Servidor da jornada indisponível ('+r.status+'). Aguarde um instante. Não é preciso alterar as permissões do aparelho.')
+ const data=await r.json().catch(()=>null)
+ if(!r.ok||!data)throw Error(data?.erro||'Falha ao consultar o servidor ('+r.status+').')
+ return data
 }
 async function run(f){
  if(busy)return;busy=true
@@ -231,13 +234,22 @@ if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('messag
  if(e.data?.tipo==='fila')conferirFila()
 })
 document.addEventListener('visibilitychange',conferirFila)
+async function verificarServidor(){
+ const area=$('servidor')
+ if(!area)return
+ try{
+  const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({a:'ver',d:{},token:uid()}),signal:AbortSignal.timeout(12000)})
+  if(!r.ok||typeof (await r.json()).aberto!=='boolean')throw Error()
+  area.textContent='Servidor conectado. Entre para acessar a fila.'
+ }catch{area.textContent='Sem conexão com o servidor. Confira a internet ou aguarde a retomada do serviço.'}
+}
 async function render(){
  clearInterval(timer)
  if(location.hash==='#teste')return testeLivre()
  if(!local&&!API){v={pre:true};return location.hash==='#painel'?screen('<h2>Painel em preparação</h2>O acesso será liberado após a conexão com o servidor.'):home()}
  try{
  if(location.hash==='#painel'){
- if(!local&&!senha)return screen(`<h2>Acesso do organizador</h2>${mostrarAlertas()?'<p>Entre para abrir as notificações e renovar o cadastro deste aparelho.</p>':''}<form onsubmit="event.preventDefault();senha=$('pass').value.trim();render()"><label>Senha<input id="pass" type="password" required></label><button>Entrar</button></form>`)
+ if(!local&&!senha){screen(`<h2>Acesso do organizador</h2><p class="sub" id="servidor" role="status">Verificando o servidor…</p>${mostrarAlertas()?'<p>Entre para abrir as notificações e renovar o cadastro deste aparelho.</p>':''}<form onsubmit="event.preventDefault();senha=$('pass').value.trim();render()"><label>Senha<input id="pass" type="password" required></label><button>Entrar</button></form>`);return verificarServidor()}
  painel=await api('painel');admin()
  }else{senha='';painel=null;v=await api('ver');jogo()}
  }catch(e){senha='';screen(`<h2>Não foi possível entrar</h2>${esc(e.message)}<button onclick="render()">Tentar novamente</button>`)}
